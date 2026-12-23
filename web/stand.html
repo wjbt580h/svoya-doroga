@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Своя дорога — тестовый стенд</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
+<style>
+  body { font: 16px Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 16px; color: #122c30; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  h2 { font-size: 19px; margin-top: 0; }
+  .step-indicator { font-size: 13px; color: #567078; margin-bottom: 18px; }
+  button { font: inherit; padding: 9px 16px; border: 1px solid #b4cfca; border-radius: 8px; background: #fff; cursor: pointer; }
+  button.primary { background: #007d70; color: #fff; border-color: transparent; }
+  button.selected { background: #007d70; color: #fff; border-color: transparent; }
+  button:disabled { opacity: .4; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .nav { margin-top: 24px; display: flex; justify-content: space-between; }
+  .point { border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; margin: 6px 0; display: flex; justify-content: space-between; align-items: center; }
+  .point.selected { border-color: #007d70; background: #eef8f6; }
+  .card { border: 1px solid #ddd; border-radius: 10px; padding: 12px; margin: 8px 0; display: flex; justify-content: space-between; align-items: center; }
+  .risk-low { color: #007d70; }
+  .risk-mid { color: #c47f00; }
+  .risk-high { color: #c0392b; font-weight: bold; }
+  .total { background: #edf7f8; border-radius: 10px; padding: 12px; margin-top: 12px; }
+  .stop { margin-left: 14px; font-size: 14px; color: #425b60; }
+  .stop label { display: flex; gap: 6px; align-items: center; margin: 4px 0; cursor: pointer; }
+  .hidden { display: none; }
+  input[type="text"], input[type="number"], select { font: inherit; padding: 9px 10px; border: 1px solid #b4cfca; border-radius: 8px; background: #fff; }
+  input[type="text"] { width: 100%; max-width: 260px; }
+  input[type="number"] { width: 80px; }
+  small { color: #567078; }
+  #map, #mapFinal { height: 360px; border-radius: 12px; margin-top: 12px; }
+  .custom-stop { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<h1>Своя дорога</h1>
+<div class="step-indicator" id="stepIndicator">Шаг 1 из 6</div>
+
+<!-- ШАГ 1 -->
+<section id="s1">
+  <h2>Откуда вы?</h2>
+  <div class="row">
+    <input id="city" type="text" value="Москва" placeholder="Ваш город">
+  </div>
+  <div class="nav">
+    <span></span>
+    <button class="primary" id="to2">Продолжить</button>
+  </div>
+</section>
+
+<!-- ШАГ 2 -->
+<section id="s2" class="hidden">
+  <h2>Выберите маршрут</h2>
+  <div id="topList"></div>
+  <div class="nav">
+    <button id="back1">Назад</button>
+    <button id="btnCustom">Свой маршрут</button>
+  </div>
+</section>
+
+<!-- ШАГ 3 -->
+<section id="s3" class="hidden">
+  <h2>Что посетить?</h2>
+  <div class="row" style="margin-bottom:8px">
+    <input id="citySearch" type="text" placeholder="Поиск города…" style="max-width:100%">
+  </div>
+  <div id="points"></div>
+  <div class="row" style="margin-top:8px">
+    <button id="btnMoreCities" class="hidden">Показать ещё</button>
+  </div>
+  <div class="nav">
+    <button id="back2">Назад</button>
+    <button class="primary" id="to4">Далее</button>
+  </div>
+</section>
+
+<!-- ШАГ 4 -->
+<section id="s4" class="hidden">
+  <h2>Режим поездки</h2>
+  <div class="row">
+    <button id="modeFast">Быстрый</button>
+    <button id="modeSafe" class="selected">Безопасный</button>
+  </div>
+  <div class="nav">
+    <button id="back3">Назад</button>
+    <button class="primary" id="btnBuild">Построить маршрут</button>
+  </div>
+</section>
+
+<!-- ШАГ 5 -->
+<section id="s5" class="hidden">
+  <h2>Остановки по пути</h2>
+  <div id="route"></div>
+
+  <h3>Персональная остановка</h3>
+  <datalist id="poiList"></datalist>
+  <div class="custom-stop">
+    <input id="customName" type="text" placeholder="Название или выберите из списка…" list="poiList">
+    <input id="customMin" type="number" value="30" min="5" max="480">
+    <button id="btnAddCustom">+ Добавить</button>
+  </div>
+  <ul id="customList" style="margin-top:8px"></ul>
+
+  <div id="map"></div>
+
+  <div class="nav">
+    <button id="back4">Назад</button>
+    <button class="primary" id="btnRecalc">Пересчитать и продолжить</button>
+  </div>
+</section>
+
+<!-- ШАГ 6 -->
+<section id="s6" class="hidden">
+  <h2>Итоговый маршрут</h2>
+  <div id="final"></div>
+  <div id="mapFinal"></div>
+  <div class="nav">
+    <button id="back5">Назад</button>
+    <button class="primary" id="btnRestart">Новый маршрут</button>
+  </div>
+</section>
+
+<script type="module">
+import { buildRoute, topRoutes, POI_LIST } from '../core/index.js';
+
+const CATALOG = [
+  { name: 'Москва',              lat: 55.75, lng: 37.62, serviceMin: 0 },
+  { name: 'Тверь',               lat: 56.86, lng: 35.90, serviceMin: 60 },
+  { name: 'Новгород',            lat: 58.52, lng: 31.27, serviceMin: 120 },
+  { name: 'Псков',               lat: 57.82, lng: 28.33, serviceMin: 90 },
+  { name: 'Смоленск',            lat: 54.78, lng: 32.04, serviceMin: 90 },
+  { name: 'Ярославль',           lat: 57.63, lng: 39.87, serviceMin: 120 },
+  { name: 'Кострома',            lat: 57.77, lng: 40.93, serviceMin: 120 },
+  { name: 'Владимир',            lat: 56.13, lng: 40.40, serviceMin: 90 },
+  { name: 'Суздаль',             lat: 56.42, lng: 40.45, serviceMin: 90 },
+  { name: 'Иваново',             lat: 57.00, lng: 40.97, serviceMin: 90 },
+  { name: 'Ростов',              lat: 57.18, lng: 39.41, serviceMin: 60 },
+  { name: 'Сергиев Посад',       lat: 56.31, lng: 38.13, serviceMin: 60 },
+];
+
+function haversine(a, b) {
+  const R = 6371;
+  const dLat = (b.lat - a.lat) * Math.PI / 180;
+  const dLng = (b.lng - a.lng) * Math.PI / 180;
+  const s = Math.sin(dLat/2)**2 +
+            Math.cos(a.lat*Math.PI/180) * Math.cos(b.lat*Math.PI/180) *
+            Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+async function fetchRoadRoute(a, b) {
+  const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`OSRM HTTP ${res.status}`);
+  const data = await res.json();
+  if (!data.routes?.length) throw new Error('OSRM: no routes');
+  const r = data.routes[0];
+  return {
+    km: Math.round(r.distance / 1000),
+    min: Math.round(r.duration / 60),
+    geometry: r.geometry.coordinates.map(([lon, lat]) => [lat, lon]),
+  };
+}
+
+async function makeEdge(a, b) {
+  const seed = (a.name.length + b.name.length) % 10;
+  const riskBase = {
+    accidentRate: 0.1 + (seed % 5) * 0.1,
+    weatherRisk: 0.1 + (seed % 3) * 0.1,
+    trafficScore: 0.2,
+    federal: seed % 4 !== 0,
+    unpaved: seed % 7 === 0,
+    poorCondition: seed % 6 === 0,
+    lat: (a.lat + b.lat) / 2,
+  };
+
+  try {
+    const road = await fetchRoadRoute(a, b);
+    return {
+      ...riskBase,
+      distanceKm: road.km,
+      durationMin: road.min,
+      geometry: road.geometry,
+    };
+  } catch (e) {
+    const km = Math.round(haversine(a, b) * 1.25);
+    const min = Math.round(km / 80 * 60);
+    return {
+      ...riskBase,
+      distanceKm: km,
+      durationMin: min,
+      geometry: [[a.lat, a.lng], [b.lat, b.lng]],
+    };
+  }
+}
+
+let city = 'Москва';
+let points = [];
+let mode = 'safe';
+let currentRoute = null;
+let chosenStops = {};
+let customStops = [];
+let cityQuery = '';
+let cityLimit = 6;
+
+const STEPS = 6;
+function showStep(n) {
+  for (let i = 1; i <= STEPS; i++)
+    document.getElementById('s' + i).classList.toggle('hidden', i !== n);
+  document.getElementById('stepIndicator').textContent = `Шаг ${n} из ${STEPS}`;
+  window.scrollTo(0, 0);
+}
+
+document.getElementById('to2').onclick = () => {
+  city = document.getElementById('city').value.trim() || 'Москва';
+  renderTop();
+  showStep(2);
+};
+
+function renderTop() {
+  const list = topRoutes(city);
+  const el = document.getElementById('topList');
+  el.innerHTML = '';
+  if (!list.length) {
+    el.innerHTML = '<p><small>Для этого города пока нет топ-маршрутов. Выберите «Свой маршрут».</small></p>';
+    return;
+  }
+  list.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = `<div><b>${r.name}</b><br><small>${r.count} выборов · ${r.points?.length ?? 0} точек</small></div>`;
+    const btn = document.createElement('button');
+    btn.textContent = 'Выбрать';
+    btn.onclick = () => {
+      points = (r.points ?? []).map(p => ({ ...p }));
+      renderPoints();
+      showStep(3);
+    };
+    div.appendChild(btn);
+    el.appendChild(div);
+  });
+}
+
+document.getElementById('btnCustom').onclick = () => {
+  points = [];
+  renderPoints();
+  showStep(3);
+};
+
+document.getElementById('citySearch').oninput = (e) => {
+  cityQuery = e.target.value.trim().toLowerCase();
+  cityLimit = 6;
+  renderPoints();
+};
+
+document.getElementById('btnMoreCities').onclick = () => {
+  cityLimit += 6;
+  renderPoints();
+};
+
+function renderPoints() {
+  const el = document.getElementById('points');
+  el.innerHTML = '';
+
+  const filtered = CATALOG.filter(p =>
+    !cityQuery || p.name.toLowerCase().includes(cityQuery)
+  );
+  const shown = filtered.slice(0, cityLimit);
+
+  const selectedNotShown = points.filter(p => !shown.some(s => s.name === p.name));
+  selectedNotShown.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'point selected';
+    div.innerHTML = `<span>${p.name} <small>(пребывание ${p.serviceMin} мин)</small></span>`;
+    const btn = document.createElement('button');
+    btn.textContent = 'Убрать';
+    btn.onclick = () => { points = points.filter(x => x.name !== p.name); renderPoints(); };
+    div.appendChild(btn);
+    el.appendChild(div);
+  });
+
+  shown.forEach(p => {
+    const isSel = points.some(x => x.name === p.name);
+    const div = document.createElement('div');
+    div.className = 'point' + (isSel ? ' selected' : '');
+    div.innerHTML = `<span>${p.name} <small>(пребывание ${p.serviceMin} мин)</small></span>`;
+    const btn = document.createElement('button');
+    btn.textContent = isSel ? 'Убрать' : 'Добавить';
+    btn.onclick = () => {
+      if (isSel) points = points.filter(x => x.name !== p.name);
+      else points.push({ ...p });
+      renderPoints();
+    };
+    div.appendChild(btn);
+    el.appendChild(div);
+  });
+
+  if (filtered.length > cityLimit) {
+    document.getElementById('btnMoreCities').classList.remove('hidden');
+  } else {
+    document.getElementById('btnMoreCities').classList.add('hidden');
+  }
+}
+
+document.getElementById('to4').onclick = () => {
+  if (points.length < 2) { alert('Выберите минимум 2 точки'); return; }
+  showStep(4);
+};
+
+document.getElementById('modeFast').onclick = () => setMode('fast');
+document.getElementById('modeSafe').onclick = () => setMode('safe');
+function setMode(m) {
+  mode = m;
+  document.getElementById('modeFast').classList.toggle('selected', m === 'fast');
+  document.getElementById('modeSafe').classList.toggle('selected', m === 'safe');
+}
+
+document.getElementById('btnBuild').onclick = async () => {
+  const btn = document.getElementById('btnBuild');
+  btn.disabled = true;
+  btn.textContent = 'Строим маршрут по дорогам…';
+
+  const n = points.length;
+  const edgeData = Array.from({ length: n }, () => Array(n).fill(null));
+
+  const tasks = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      tasks.push(
+        makeEdge(points[i], points[j]).then(e => {
+          edgeData[i][j] = e;
+        })
+      );
+    }
+  }
+  await Promise.all(tasks);
+
+  const weights = mode === 'safe'
+    ? { distance: 1, time: 0.05, risk: 1000 }
+    : { distance: 1, time: 0.05, risk: 1 };
+
+  currentRoute = buildRoute(points, edgeData, weights, {
+    restThresholdMin: 150,
+    restThresholdKm: 250,
+  });
+
+  currentRoute.legs.forEach(leg => {
+    const i = points.findIndex(p => p.name === leg.from.name);
+    const j = points.findIndex(p => p.name === leg.to.name);
+    leg.geometry = edgeData[i]?.[j]?.geometry ?? [[leg.from.lat, leg.from.lng], [leg.to.lat, leg.to.lng]];
+  });
+
+  chosenStops = {};
+  currentRoute.legs.forEach((leg, i) => {
+    chosenStops[i] = new Set(leg.stops.map(s => s.id));
+  });
+  customStops = [];
+
+  btn.disabled = false;
+  btn.textContent = 'Построить маршрут';
+
+  renderRoute();
+  renderCustomList();
+  showStep(5);
+  setTimeout(initMap, 50);
+};
+
+function riskClass(r) {
+  if (r < 0.2) return 'risk-low';
+  if (r < 0.4) return 'risk-mid';
+  return 'risk-high';
+}
+
+function renderRoute() {
+  const el = document.getElementById('route');
+  el.innerHTML = '';
+  const order = document.createElement('p');
+  order.innerHTML = '<b>Порядок:</b> ' + currentRoute.order.map(p => p.name).join(' → ');
+  el.appendChild(order);
+
+  currentRoute.legs.forEach((l, i) => {
+    const div = document.createElement('div');
+    div.style.margin = '12px 0';
+    div.innerHTML = `<b>${l.from.name} → ${l.to.name}</b> · ${l.distanceKm} км, ${l.durationMin} мин,
+      риск <span class="${riskClass(l.risk)}">${l.risk.toFixed(2)}</span>`;
+
+    const searchRow = document.createElement('div');
+    searchRow.className = 'row';
+    searchRow.style.marginTop = '6px';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.placeholder = 'Поиск остановки…';
+    searchRow.appendChild(inp);
+
+    const typeSel = document.createElement('select');
+    typeSel.innerHTML = `<option value="">Все типы</option>
+      <option value="fuel">Заправки</option>
+      <option value="food">Кафе</option>
+      <option value="rest">Зоны отдыха</option>`;
+    searchRow.appendChild(typeSel);
+    div.appendChild(searchRow);
+
+    const s = document.createElement('div');
+    s.className = 'stop';
+    l.stops.forEach(stop => {
+      const label = document.createElement('label');
+      label.dataset.search = stop.name.toLowerCase();
+      label.dataset.type = stop.type;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = chosenStops[i]?.has(stop.id) ?? true;
+      cb.onchange = () => {
+        if (cb.checked) chosenStops[i].add(stop.id);
+        else chosenStops[i].delete(stop.id);
+      };
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(` ${stop.name} (${stop.serviceMin} мин, ★${stop.rating})`));
+      s.appendChild(label);
+    });
+    div.appendChild(s);
+
+    const applyFilter = () => {
+      const q = inp.value.trim().toLowerCase();
+      const t = typeSel.value;
+      s.querySelectorAll('label').forEach(lab => {
+        const okQ = !q || lab.dataset.search.includes(q);
+        const okT = !t || lab.dataset.type === t;
+        lab.style.display = okQ && okT ? 'flex' : 'none';
+      });
+    };
+    inp.oninput = applyFilter;
+    typeSel.onchange = applyFilter;
+
+    const customForLeg = customStops.filter(x => x.legIndex === i);
+    if (customForLeg.length) {
+      const cs = document.createElement('div');
+      cs.className = 'stop';
+      cs.innerHTML = '<b>Персональные:</b> ' + customForLeg.map(x => `${x.name} (${x.serviceMin} мин)`).join(', ');
+      div.appendChild(cs);
+    }
+
+    el.appendChild(div);
+  });
+
+  const maxRisk = Math.max(...currentRoute.legs.map(l => l.risk));
+  const t = document.createElement('div');
+  t.className = 'total';
+  t.innerHTML = `<b>Итого:</b> ${currentRoute.total.km} км,
+    ${Math.floor(currentRoute.total.min / 60)} ч ${currentRoute.total.min % 60} мин
+    (путь ${currentRoute.total.travelMin} + пребывание ${currentRoute.total.serviceMin} + отдых ${currentRoute.total.restMin}),
+    макс. риск <span class="${riskClass(maxRisk)}">${maxRisk.toFixed(2)}</span>`;
+  el.appendChild(t);
+}
+
+const dl = document.getElementById('poiList');
+POI_LIST.forEach(p => {
+  const opt = document.createElement('option');
+  opt.value = p.name;
+  dl.appendChild(opt);
+});
+
+document.getElementById('btnAddCustom').onclick = () => {
+  const name = document.getElementById('customName').value.trim();
+  const serviceMin = parseInt(document.getElementById('customMin').value, 10);
+  if (!name || !serviceMin) return;
+  const legIndex = currentRoute.legs.length - 1;
+  customStops.push({ name, serviceMin, legIndex });
+  document.getElementById('customName').value = '';
+  document.getElementById('customMin').value = 30;
+  renderRoute();
+  renderCustomList();
+};
+
+function renderCustomList() {
+  const el = document.getElementById('customList');
+  el.innerHTML = '';
+  customStops.forEach((x, idx) => {
+    const li = document.createElement('li');
+    li.textContent = `${x.name} (${x.serviceMin} мин)`;
+    const btn = document.createElement('button');
+    btn.textContent = 'Удалить';
+    btn.style.marginLeft = '8px';
+    btn.onclick = () => { customStops.splice(idx, 1); renderCustomList(); renderRoute(); };
+    li.appendChild(btn);
+    el.appendChild(li);
+  });
+}
+
+let map = null, layerGroup = null;
+let finalMap = null, finalLayerGroup = null;
+
+function numberedIcon(num, color = '#007d70') {
+  return L.divIcon({
+    className: 'num-marker',
+    html: `<div style="background:${color};color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;border:2px solid #fff;box-shadow:0 1px 4px #0005">${num}</div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+}
+
+function drawRouteOnMap(m, group, route) {
+  group.clearLayers();
+
+  route.legs.forEach(leg => {
+    const geom = leg.geometry ?? [[leg.from.lat, leg.from.lng], [leg.to.lat, leg.to.lng]];
+    const line = L.polyline(geom, { color: '#007d70', weight: 4 }).addTo(group);
+
+    L.polylineDecorator(line, {
+      patterns: [
+        {
+          offset: 25,
+          repeat: 110,
+          symbol: L.Symbol.arrowHead({
+            pixelSize: 12,
+            polygon: false,
+            pathOptions: { stroke: true, color: '#007d70', weight: 3, opacity: 0.95 }
+          }),
+        },
+      ],
+    }).addTo(group);
+  });
+
+  route.order.forEach((p, idx) => {
+    const isStart = idx === 0;
+    const icon = numberedIcon(idx + 1, isStart ? '#2e7d32' : '#007d70');
+    const label = isStart ? `${p.name} (старт)` : p.name;
+    L.marker([p.lat, p.lng], { icon }).addTo(group).bindPopup(label);
+  });
+
+  const allPts = route.legs.flatMap(l => l.geometry ?? [[l.from.lat, l.from.lng], [l.to.lat, l.to.lng]]);
+  m.fitBounds(allPts);
+  m.invalidateSize();
+}
+
+function initMap() {
+  const mapEl = document.getElementById('map');
+  if (!map) {
+    map = L.map(mapEl).setView([55.75, 37.62], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+    layerGroup = L.layerGroup().addTo(map);
+  }
+  drawRouteOnMap(map, layerGroup, currentRoute);
+}
+
+document.getElementById('btnRecalc').onclick = () => {
+  let restMin = 0;
+  currentRoute.legs.forEach((l, i) => {
+    const chosen = l.stops.filter(s => chosenStops[i]?.has(s.id));
+    l.chosenStops = chosen;
+    restMin += chosen.reduce((sum, s) => sum + s.serviceMin, 0);
+  });
+  restMin += customStops.reduce((sum, s) => sum + s.serviceMin, 0);
+  currentRoute.total = {
+    ...currentRoute.total,
+    restMin,
+    min: currentRoute.total.travelMin + currentRoute.total.serviceMin + restMin,
+  };
+  renderFinal();
+  showStep(6);
+  setTimeout(initFinalMap, 50);
+};
+
+function renderFinal() {
+  const el = document.getElementById('final');
+  el.innerHTML = '';
+  const order = document.createElement('p');
+  order.innerHTML = '<b>Порядок:</b> ' + currentRoute.order.map(p => p.name).join(' → ');
+  el.appendChild(order);
+
+  currentRoute.legs.forEach(l => {
+    const div = document.createElement('div');
+    div.style.margin = '8px 0';
+    div.innerHTML = `<b>${l.from.name} → ${l.to.name}</b> · ${l.distanceKm} км, ${l.durationMin} мин,
+      риск <span class="${riskClass(l.risk)}">${l.risk.toFixed(2)}</span>`;
+    if (l.chosenStops?.length) {
+      const s = document.createElement('div');
+      s.className = 'stop';
+      s.textContent = '⏸ ' + l.chosenStops.map(x => `${x.name} (${x.serviceMin} мин)`).join(', ');
+      div.appendChild(s);
+    }
+    el.appendChild(div);
+  });
+
+  const maxRisk = Math.max(...currentRoute.legs.map(l => l.risk));
+  const t = document.createElement('div');
+  t.className = 'total';
+  t.innerHTML = `<b>Итого:</b> ${currentRoute.total.km} км,
+    ${Math.floor(currentRoute.total.min / 60)} ч ${currentRoute.total.min % 60} мин
+    (путь ${currentRoute.total.travelMin} + пребывание ${currentRoute.total.serviceMin} + отдых ${currentRoute.total.restMin}),
+    макс. риск <span class="${riskClass(maxRisk)}">${maxRisk.toFixed(2)}</span>`;
+  el.appendChild(t);
+}
+
+function initFinalMap() {
+  const mapEl = document.getElementById('mapFinal');
+  if (!finalMap) {
+    finalMap = L.map(mapEl).setView([55.75, 37.62], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(finalMap);
+    finalLayerGroup = L.layerGroup().addTo(finalMap);
+  }
+  drawRouteOnMap(finalMap, finalLayerGroup, currentRoute);
+}
+
+document.getElementById('back1').onclick = () => showStep(1);
+document.getElementById('back2').onclick = () => showStep(2);
+document.getElementById('back3').onclick = () => showStep(3);
+document.getElementById('back4').onclick = () => showStep(4);
+document.getElementById('back5').onclick = () => showStep(5);
+document.getElementById('btnRestart').onclick = () => {
+  points = []; currentRoute = null; chosenStops = {}; customStops = [];
+  showStep(1);
+};
+</script>
+</body>
+</html>
