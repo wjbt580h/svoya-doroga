@@ -1,5 +1,5 @@
 > ВСТАВЬ ССЫЛКУ НА FIGMA (Share → Anyone with the link → can view)
-> Сюда
+
 
 ## Что где лежит
 
