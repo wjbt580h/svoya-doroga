@@ -1,4 +1,5 @@
-ссылка на прототип сайта - http://localhost:3000/web/stand
+ссылка на прототип сайта - [http://localhost:3000/web/stand](https://wjbt580h.github.io/svoya-doroga/web/stand.html)
+
 как это должно работать:
 
 1. выбор места старта (свое место положение)
