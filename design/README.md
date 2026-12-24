@@ -1,18 +1,19 @@
+> ВСТАВЬ ССЫЛКУ НА FIGMA (Share → Anyone with the link → can view)
+
+
+## Что где лежит
+
 ```text
 design/
-├── README.md          # что здесь лежит и как с этим работать
-├── states.md          # описание состояний (hover/active/disabled/selected/loading/error)
-├── tokens/            # цвета, шрифты, отступы
-│   └── tokens.css     # CSS-переменные
-├── screens/           # макеты по шагам (PNG/SVG/PDF или ссылки на Figma)
+├── README.md          # эта инструкция
+├── states.md          # список состояний (что должно быть в макете)
+├── tokens/            # цвета, шрифты, отступы (CSS-переменные)
+│   └── tokens.css
+├── screens/           # по одному файлу на шаг: ссылка на фрейм + заметки
 │   ├── 01-city.md
 │   ├── 02-top3.md
 │   ├── 03-points.md
 │   ├── 04-mode.md
 │   ├── 05-stops.md
 │   └── 06-final.md
-└── icons/             # SVG-иконки
-  --color-text: #122c30;
-  --radius: 8px;
-  --font: Arial, sans-serif;
-}
+└── icons/             # экспортированные SVG (если дизайнер отдаёт файлами)
